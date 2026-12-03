@@ -1,9 +1,21 @@
 @startuml Snakes_and_Ladders_Roll_of_Fate_UML
 title Snakes and Ladders: Roll of Fate - Complete UML Class Diagram (main branch)
 
+' ---- Compact layout: minimize whitespace between classes/packages ----
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
 hide empty members
+skinparam nodesep 8
+skinparam ranksep 14
+skinparam padding 2
+skinparam packagePadding 6
+skinparam classFontSize 10
+skinparam classAttributeFontSize 9
+skinparam packageFontSize 11
+skinparam titleFontSize 14
+skinparam ArrowThickness 0.8
+skinparam defaultFontName DejaVu Sans
+left to right direction
 
 ' ============================================================
 ' GAME ENTRY POINT

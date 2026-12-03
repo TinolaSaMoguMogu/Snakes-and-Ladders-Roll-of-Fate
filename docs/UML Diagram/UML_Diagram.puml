@@ -1,0 +1,533 @@
+@startuml Snakes_and_Ladders_Roll_of_Fate_UML
+title Snakes and Ladders: Roll of Fate - Complete UML Class Diagram (main branch)
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+hide empty members
+
+' ============================================================
+' GAME ENTRY POINT
+' ============================================================
+package "Game Root" {
+    class RollOfFateGame extends "com.badlogic.gdx.Game" {
+        - Board board
+        - Player player
+        - Dice dice
+        - EventManager eventManager
+        - BattleSystem battleSystem
+        - RunTracker runTracker
+        - AudioManager audioManager
+        - GameMode gameMode
+        + create() : void
+        + setScreen(Screen screen) : void
+        + resize(int width, int height) : void
+        + pause() : void
+        + resume() : void
+        + dispose() : void
+    }
+}
+
+' ============================================================
+' SCREENS
+' ============================================================
+package "Screens (com.badlogic.gdx.Screen)" {
+    interface Screen <<gdx>>
+    class LoadingScreen implements Screen
+    class MainMenuScreen implements Screen
+    class HowToPlayScreen implements Screen
+    class BoardScreen implements Screen {
+        - RollOfFateGame game
+        + render(float delta) : void
+        + show() : void
+        + hide() : void
+        + dispose() : void
+    }
+    class BattleScreen implements Screen {
+        - RollOfFateGame game
+        + render(float delta) : void
+    }
+    class GameSummaryScreen implements Screen
+    class EndingStoryScreen implements Screen
+}
+
+' ============================================================
+' ENTITIES
+' ============================================================
+package "Entities" {
+    abstract class Entity {
+        # int health
+        # int defense
+        # int attack
+        # int position
+        # String entityClass
+        # String status
+        + attack() : int
+        + escape() : boolean
+        + block() : void
+        + move(int steps) : void
+        + getHealth() : int
+        + setHealth(int health) : void
+        + getPosition() : int
+        + setPosition(int position) : void
+        + getAttack() : int
+        + getDefense() : int
+        + getStatus() : String
+        + setStatus(String status) : void
+    }
+
+    class Player extends Entity {
+        - String name
+        - Inventory inventory
+        - int level
+        - int experience
+        - int totalExperience
+        - int expThresh
+        - int maxHealthBonus
+        - CharacterClass characterClass
+        - ClassSkill classSkill
+        - int skillCooldown
+        - int combatSkillCooldown
+        - int tempAttack
+        - int tempDefense
+        - int primedBattleAttack
+        - int primedBattleDefense
+        - int battleAttackBonus
+        - int battleDefenseBonus
+        - int hazardShieldDefense
+        - boolean inBattle
+        - boolean hazardImmune
+        - boolean luckyPawActive
+        - boolean hasSnakeWard
+        - int maxDiceRollCap
+        + Player(String name)
+        + Player(String name, CharacterClass cc)
+        + applyCharacterClass(CharacterClass cc) : void
+        + gainExperience(int amount) : void
+        + useItem(int slotIndex) : boolean
+        + addItem(Item item) : boolean
+        + hasItemType(ItemType type) : boolean
+        + findItemByType(ItemType type) : Item
+        + addTempAttack(int amount) : void
+        + addTempDefense(int amount) : void
+        + primeBattleAttack(int amount) : void
+        + primeBattleDefense(int amount) : void
+        + absorbHazardDamage(int incoming) : int
+        + activateBattleBoons() : void
+        + clearBattleBonuses() : void
+        + getMaxHealth() : int
+        + getName() : String
+    }
+
+    class Enemy extends Entity {
+        - String enemyType
+        - String behavior
+        - String reward
+        + Enemy(String enemyType)
+        + defend() : void
+        + dropReward() : String
+        + getEnemyType() : String
+        + getBehavior() : String
+        + setBehavior(String behavior) : void
+        + getReward() : String
+    }
+
+    enum CharacterClass {
+        CAT
+        FOX
+        TURTLE
+        RACCOON
+        ...
+        - String name
+        - String title
+        - int baseHealth
+        - int baseAttack
+        - int baseDefense
+        - int expBonus
+        - String perkDescription
+        - String startingItemName
+        - String skillName
+        + createSkill() : ClassSkill
+        + getStartingItem() : Item
+        + getBaseHealth() : int
+        + getBaseAttack() : int
+        + getBaseDefense() : int
+    }
+}
+
+' ============================================================
+' BOARD
+' ============================================================
+package "Board" {
+    abstract class Tile {
+        # int position
+        # String type
+        # String effect
+        # EventCategory category
+        # boolean revealed
+        # TileLandmark landmark
+        + Tile(int position, String type, String effect, EventCategory cat)
+        {abstract} + onLand(Player player) : void
+        + {static} createRandom(int position, String previousType) : Tile
+        + getPosition() : int
+        + getType() : String
+        + getLandmark() : TileLandmark
+        + setLandmark(TileLandmark lm) : void
+        + isRevealed() : boolean
+    }
+
+    class NormalTile extends Tile {
+        + NormalTile(int position)
+        + onLand(Player player) : void
+    }
+
+    class SnakeTile extends Tile {
+        - int destination
+        - Item lastPendingLoot
+        + SnakeTile(int position, int destination)
+        + onLand(Player player) : void
+        + createSnakeEnemy() : Enemy
+        + startCombat(Player player) : void
+        + createSnakeSlayerLoot(int pos) : Item
+        + resolveOutcome(Player p, Enemy snake, BattleOutcome o) : String
+        + applyEffect(Player player) : void
+        + getDestination() : int
+    }
+
+    class LadderTile extends Tile {
+        - int destination
+        + LadderTile(int position, int destination)
+        + onLand(Player player) : void
+        + applyEffect(Player player) : void
+        + getDestination() : int
+    }
+
+    class Board {
+        - List<Tile> tiles
+        - int boardSize
+        - BoardModifier activeModifier
+        + Board(int boardSize)
+        + generateBoard() : void
+        + generateBoard(BoardModifier modifier) : void
+        + revealRange(int fromTile, int toTile) : int
+        + displayBoard() : void
+        + getTile(int position) : Tile
+        + getLadderCount() : int
+        + getSnakeCount() : int
+        + getNormalCount() : int
+        + getPoiCount(TileLandmark lm) : int
+        + getBoardSize() : int
+    }
+
+    enum BoardModifier {
+        BALANCED_ASCENT
+        ...
+        - String displayName
+        - String description
+        - int ladderChanceDelta
+        - int snakeChanceDelta
+        - float discoveryExpMultiplier
+        - float combatExpMultiplier
+        - int targetShrines
+        - int targetMerchants
+        - int targetTreasures
+    }
+
+    enum TileLandmark {
+        NONE
+        SHRINE
+        MERCHANT
+        TREASURE
+        ...
+    }
+}
+
+' ============================================================
+' ITEMS
+' ============================================================
+package "Items" {
+    class Item {
+        - String name
+        - int amount
+        - ItemType itemType
+        - int durability
+        - int maxDurability
+        - EventEffectType effectType
+        - int effectValue
+        - EventEffectType secondaryEffectType
+        - int secondaryEffectValue
+        - String effect
+        - int tier
+        + use(Player player) : void
+        + getName() : String
+        + getItemType() : ItemType
+        + getEffectType() : EventEffectType
+    }
+
+    class Inventory {
+        - List<Item> items
+        - int capacity
+        + Inventory(int capacity)
+        + addItem(Item item) : boolean
+        + removeItem(Item item) : boolean
+        + removeItem(int index) : Item
+        + replaceItem(int index, Item newItem) : boolean
+        + useItem(int index, Player player) : boolean
+        + displayInventory() : void
+        + isFull() : boolean
+        + isEmpty() : boolean
+        + size() : int
+        + getItem(int index) : Item
+        + clear() : void
+    }
+
+    class ItemGenerator {
+        + {static} randomLoot(...) : Item
+        + {static} generatePotion(...) : Item
+        + {static} generateGear(...) : Item
+    }
+
+    enum ItemType {
+        POTION
+        GEAR
+        WEAPON
+        SHIELD
+        RELIC
+        CURSED
+        ...
+    }
+
+    enum BarterCategory {
+        ELIXIR
+        ...
+        - String displayName
+        - String description
+    }
+}
+
+' ============================================================
+' SKILLS
+' ============================================================
+package "Skills" {
+    interface ClassSkill {
+        + getSkillName() : String
+        + getActionTitle() : String
+        + getActionSubtext() : String
+        + getIconAsset() : AssetDescriptor<Texture>
+        + getDescription() : String
+        + getMaxCooldown() : int
+        + canUse(Player player) : boolean
+        + execute(Player player, RollOfFateGame game) : SkillResult
+        + executeCombat(Player p, Enemy e, BattleSystem bs) : SkillResult
+    }
+
+    class CatAgilitySkill implements ClassSkill
+    class FoxCunningSkill implements ClassSkill
+    class TurtleShellSkill implements ClassSkill
+    class RaccoonScavengeSkill implements ClassSkill
+
+    class SkillResult {
+        - boolean success
+        - String message
+        - int bonusMovement
+        - boolean directMove
+        + isSuccess() : boolean
+        + getMessage() : String
+        + getBonusMovement() : int
+    }
+}
+
+' ============================================================
+' SYSTEMS
+' ============================================================
+package "Systems" {
+    class Dice {
+        - int sides
+        - int value
+        - Random random
+        + Dice(int sides)
+        + roll() : int
+        + getSides() : int
+        + getValue() : int
+    }
+
+    class BattleSystem {
+        - BattleState currentState
+        - BattleOutcome finalOutcome
+        - Player player
+        - Enemy enemy
+        - int enemyMaxHp
+        - Dice combatDice
+        - int lastRoll
+        - boolean isPlayerGuarding
+        - int playerPoisonTurns
+        - int bossPhase
+        - String battleLog
+        + attack() : BattleOutcome
+        + guard() : void
+        + flee() : BattleOutcome
+        + useSkill() : SkillResult
+        + getBattleLog() : String
+    }
+
+    class EventManager {
+        - List<Event> events
+        - Event activeEvent
+        - Random random
+        + loadDefaultEvents() : void
+        + triggerEvent(...) : Event
+        + getActiveEvent() : Event
+    }
+
+    class Event {
+        - String title
+        - String description
+        - EventCategory category
+        - int minTile
+        - int maxTile
+        - List<EventChoice> choices
+        + getTitle() : String
+        + getChoices() : List<EventChoice>
+    }
+
+    class EventChoice {
+        - String text
+        - int difficultyClass
+        - List<EventEffect> successEffects
+        - List<EventEffect> failureEffects
+        - ChoiceRequirementType requirementType
+        - ItemType requiredItemType
+        - BarterCategory barterCategory
+        - boolean triggersCombat
+        {static} - Dice d20
+        + resolve(Player player) : void
+    }
+
+    class EventEffect {
+        - EventEffectType type
+        - int minValue
+        - int maxValue
+        - Item itemReward
+        - boolean isRandomLoot
+        + apply(Player player) : void
+    }
+
+    class EventRepository {
+        + {static} loadEvents() : List<Event>
+    }
+
+    class EventStoryGenerator
+    class Dialogue
+
+    enum EventCategory {
+        NORMAL
+        ENCOUNTER
+        BOON
+        CURSE
+        ...
+    }
+
+    enum EventEffectType {
+        HEALTH_CHANGE
+        ATTACK_CHANGE
+        DEFENSE_CHANGE
+        ITEM_GAIN
+        MOVE
+        EXPERIENCE
+        ...
+    }
+
+    enum GameMode {
+        CLASSIC
+        ADVENTURE
+        ...
+    }
+
+    class RunTracker {
+        - Map<Player, PlayerStats> statsMap
+        + recordTurn(...) : void
+        + recordTileMove(...) : void
+        + recordLadder(...) : void
+        + recordSnake(...) : void
+        + recordCombat(...) : void
+        + getSummary(Player player) : String
+    }
+}
+
+' ============================================================
+' UI / AUDIO
+' ============================================================
+package "UI & Audio" {
+    class Assets {
+        + TextureAtlas atlas
+        + BitmapFont font
+        + load() : void
+        + dispose() : void
+    }
+    class UIUtils {
+        + {static} drawText(...) : void
+    }
+    class AudioManager {
+        + playMusic(...) : void
+        + playSfx(...) : void
+        + dispose() : void
+    }
+}
+
+' ============================================================
+' RELATIONSHIPS
+' ============================================================
+RollOfFateGame *-- Board : owns
+RollOfFateGame *-- Player : owns
+RollOfFateGame *-- Dice : owns
+RollOfFateGame *-- EventManager : owns
+RollOfFateGame *-- BattleSystem : owns
+RollOfFateGame *-- RunTracker : owns
+RollOfFateGame *-- AudioManager : owns
+RollOfFateGame o-- Screen : switches between
+RollOfFateGame ..> GameMode : uses
+
+Board "1" *-- "many" Tile : contains
+Board ..> BoardModifier : generation config
+Tile ..> TileLandmark : marked by
+Tile ..> EventCategory : categorized by
+
+Player *-- Inventory : has
+Player --> CharacterClass : chosen class
+Player o-- ClassSkill : wields
+Player ..> Item : uses
+
+CharacterClass ..> ClassSkill : createSkill()
+ClassSkill ..> SkillResult : returns
+ClassSkill ..> RollOfFateGame : executes on
+
+EventManager "1" *-- "many" Event : manages
+Event "1" *-- "many" EventChoice : offers
+EventChoice "1" *-- "many" EventEffect : success/failure effects
+EventChoice ..> Dice : d20 checks
+EventChoice ..> BarterCategory : bartering
+EventEffect ..> EventEffectType : typed by
+EventEffect ..> Item : grants
+EventRepository ..> Event : provides
+EventManager ..> EventRepository : loads from
+
+BattleSystem o-- Player : fights
+BattleSystem o-- Enemy : fights
+BattleSystem *-- Dice : combatDice
+SnakeTile ..> Enemy : createSnakeEnemy()
+SnakeTile ..> BattleSystem : startCombat()
+
+Item --> ItemType : typed by
+Item ..> EventEffectType : effect
+Inventory "1" o-- "many" Item : stores
+
+Entity <|-- Player
+Entity <|-- Enemy
+Tile <|-- NormalTile
+Tile <|-- SnakeTile
+Tile <|-- LadderTile
+ClassSkill <|.. CatAgilitySkill
+ClassSkill <|.. FoxCunningSkill
+ClassSkill <|.. TurtleShellSkill
+ClassSkill <|.. RaccoonScavengeSkill
+
+@enduml
